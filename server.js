@@ -6,7 +6,9 @@ const path = require('path');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
-const WEB_ROOT = __dirname;
+const WEB_ROOT = fs.existsSync(path.join(__dirname, 'build', 'web', 'index.html'))
+  ? path.join(__dirname, 'build', 'web')
+  : __dirname;
 const STALE_MS = 60 * 1000;
 const rooms = new Map();
 
