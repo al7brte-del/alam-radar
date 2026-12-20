@@ -5,7 +5,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="عَلام — رادار الأصدقاء. تطبيق واقع معزّز للعثور على الأصدقاء في الزحام والملاعب.">
+  <meta name="description" content="عَلام — رادار الأصدقاء. تطبيق واقع معزّز للعثور على الأصدقاء في أي تجمع مزدحم.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#070B14">
 
@@ -29,6 +29,66 @@
       overflow: hidden;
     }
   </style>
+  <script>
+    window.alamRadar = {
+      headingValue: null,
+      compassBound: false,
+      requestCompass: async function () {
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' &&
+              typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const state = await DeviceOrientationEvent.requestPermission();
+            if (state !== 'granted') {
+              return false;
+            }
+          }
+          this.startCompass();
+          return true;
+        } catch (error) {
+          return false;
+        }
+      },
+      startCompass: function () {
+        if (this.compassBound) {
+          return;
+        }
+        this.compassBound = true;
+        const self = this;
+        const handler = function (event) {
+          let heading = null;
+          if (typeof event.webkitCompassHeading === 'number' &&
+              !Number.isNaN(event.webkitCompassHeading)) {
+            heading = event.webkitCompassHeading;
+          } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
+            heading = (360 - event.alpha) % 360;
+          }
+          if (heading != null) {
+            self.headingValue = heading;
+          }
+        };
+        window.addEventListener('deviceorientationabsolute', handler, true);
+        window.addEventListener('deviceorientation', handler, true);
+      },
+      heading: function () {
+        return this.headingValue;
+      },
+      contactsSupported: function () {
+        return !!(navigator.contacts && navigator.contacts.select);
+      },
+      pickContacts: async function () {
+        if (!this.contactsSupported()) {
+          return '[]';
+        }
+        const selected = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+        return JSON.stringify((selected || []).map(function (contact) {
+          return {
+            name: (contact.name && contact.name[0]) || '',
+            phone: (contact.tel && contact.tel[0]) || ''
+          };
+        }));
+      }
+    };
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
