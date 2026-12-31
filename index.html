@@ -28,6 +28,33 @@
       height: 100%;
       overflow: hidden;
     }
+    #alam-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: #070B14;
+      color: #F3F7FF;
+      font-family: Tahoma, sans-serif;
+      transition: opacity 180ms ease;
+    }
+    #alam-splash img {
+      width: 96px;
+      height: 96px;
+      border-radius: 24px;
+    }
+    #alam-splash strong {
+      font-size: 28px;
+      letter-spacing: 0.04em;
+    }
+    #alam-splash.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
   </style>
   <script>
     window.alamRadar = {
@@ -54,16 +81,37 @@
         }
         this.compassBound = true;
         const self = this;
+        const isApple = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         const handler = function (event) {
           let heading = null;
-          if (typeof event.webkitCompassHeading === 'number' &&
+          if (isApple && typeof event.webkitCompassHeading === 'number' &&
+              !Number.isNaN(event.webkitCompassHeading)) {
+            heading = event.webkitCompassHeading;
+          } else if (!isApple && event.type === 'deviceorientationabsolute' &&
+              typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
+            heading = (360 - event.alpha) % 360;
+          } else if (typeof event.webkitCompassHeading === 'number' &&
               !Number.isNaN(event.webkitCompassHeading)) {
             heading = event.webkitCompassHeading;
           } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
             heading = (360 - event.alpha) % 360;
           }
-          if (heading != null) {
+          if (heading == null) {
+            return;
+          }
+          const gyro = event.rotationRate && typeof event.rotationRate.alpha === 'number'
+            ? event.rotationRate.alpha
+            : 0;
+          if (self.headingValue == null) {
             self.headingValue = heading;
+          } else {
+            const predicted = (self.headingValue + gyro * 0.05 + 360) % 360;
+            let delta = heading - predicted;
+            if (delta > 180) delta -= 360;
+            if (delta < -180) delta += 360;
+            self.headingValue = (predicted + delta * 0.18 + 360) % 360;
+            self.headingJump = Math.abs(delta) > 28;
           }
         };
         window.addEventListener('deviceorientationabsolute', handler, true);
@@ -71,6 +119,9 @@
       },
       heading: function () {
         return this.headingValue;
+      },
+      headingJumpy: function () {
+        return !!this.headingJump;
       },
       contactsSupported: function () {
         return !!(navigator.contacts && navigator.contacts.select);
@@ -91,8 +142,21 @@
   </script>
 </head>
 <body>
+  <div id="alam-splash">
+    <img src="icons/Icon-192.png" alt="عَلام">
+    <strong>عَلام</strong>
+    <span>رادار الأصدقاء</span>
+  </div>
   <script src="vision_tracker.js" defer></script>
   <script src="video_call.js" defer></script>
   <script src="flutter_bootstrap.js" async></script>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      const splash = document.getElementById('alam-splash');
+      if (!splash) return;
+      splash.classList.add('hidden');
+      setTimeout(function () { splash.remove(); }, 220);
+    });
+  </script>
 </body>
 </html>
